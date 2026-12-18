@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vocabulary Jeopardy</title>
+<style>
+:root{--navy:#101b59;--blue:#182b91;--blue2:#243db5;--gold:#ffdf45;--white:#fff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#263fa8 0,#101b59 70%);color:var(--white);font-family:Arial,Helvetica,sans-serif}
+header{text-align:center;padding:18px 12px 8px}
+h1{margin:0;font-size:clamp(25px,4vw,42px);letter-spacing:2px;text-transform:uppercase;text-shadow:0 3px 0 #080e35}
+.subtitle{margin:6px 0 0;color:#d9e0ff;font-size:14px}
+.board-wrap{width:min(1500px,99vw);margin:12px auto 100px;padding:8px}
+.board{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.category{background:#09113f;border:2px solid #050a2b;display:flex;align-items:center;justify-content:center;text-align:center;min-height:78px;padding:8px 5px;font-weight:800;font-size:clamp(10px,1.15vw,17px);text-transform:uppercase;line-height:1.15;color:#fff}
+.tile{border:2px solid #080f3d;background:linear-gradient(145deg,var(--blue2),var(--blue));min-height:clamp(58px,8.2vh,88px);display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:clamp(20px,2.5vw,34px);font-weight:900;cursor:pointer;transition:transform .12s,filter .12s}
+.tile:hover:not(.used){filter:brightness(1.25);transform:scale(1.025)}
+.tile.used{color:#6572b5;background:#111a54;cursor:pointer;text-decoration:line-through;opacity:.55}
+#scorebar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:12px;justify-content:center;align-items:center;padding:12px 16px;background:rgba(5,10,42,.96);border-top:2px solid #6576d6;z-index:5}
+.score-label{font-size:clamp(15px,2vw,20px);font-weight:800;color:#fff}
+#scoreValue{color:var(--gold);font-size:clamp(22px,3vw,29px);font-weight:900;font-variant-numeric:tabular-nums}
+#resetScore{border:1px solid #9eacee;border-radius:5px;background:#e2e7ff;color:#101b59;padding:7px 11px;font-weight:800;cursor:pointer}
+.result-actions{display:none;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.result-actions.show{display:flex}
+.result-actions button{border:0;border-radius:6px;padding:12px 18px;font-size:16px;font-weight:800;cursor:pointer}
+.correct{background:#c9f2d1;color:#145b27}.incorrect{background:#ffd0d0;color:#8a1111}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal-backdrop.open{display:flex}
+.modal{width:min(900px,96vw);max-height:92vh;overflow:auto;background:linear-gradient(150deg,#182b91,#0b144d);border:4px solid var(--gold);box-shadow:0 18px 60px #0009;padding:clamp(18px,4vw,38px);text-align:center;position:relative}
+.modal-top{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--gold);font-weight:800;font-size:18px}
+.close{border:0;background:transparent;color:#fff;font-size:30px;cursor:pointer}
+.question{font-size:clamp(21px,3.2vw,33px);font-weight:700;line-height:1.35;margin:22px auto;max-width:780px}
+.options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:720px;margin:20px auto}
+.option{padding:12px 14px;border:1px solid #8291e6;border-radius:6px;background:#ffffff12;font-size:clamp(16px,2vw,21px);text-align:left}
+.reveal{display:none;margin:20px auto 0;padding:14px;border-radius:6px;background:#fff;color:#101b59;font-size:clamp(18px,2.2vw,24px);font-weight:900;max-width:760px;line-height:1.35}
+.reveal.show{display:block}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:22px}
+.actions button{border:0;border-radius:6px;padding:12px 18px;font-size:16px;font-weight:800;cursor:pointer}
+.primary{background:var(--gold);color:#101b59}.secondary{background:#e2e7ff;color:#101b59}
+.instructions{text-align:center;color:#d8defe;font-size:13px;margin:12px 0 0}
+@media(max-width:760px){.board-wrap{width:100%;padding:4px;overflow-x:auto}.board{min-width:720px;gap:3px}.category{min-height:68px;padding:5px 2px;font-size:10px}.tile{min-height:54px;font-size:19px}#scorebar{gap:8px;padding:9px 10px}.options{grid-template-columns:1fr}.modal{padding:18px 12px}}
+@media(max-height:650px){.category{min-height:55px}.tile{min-height:46px}.board-wrap{margin-top:4px;margin-bottom:85px}header{padding:8px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Vocabulary Jeopardy</h1>
+  <p class="subtitle">Choose a category and a point value. The harder the question, the more points you can win!</p>
+</header>
+<main class="board-wrap"><div class="board" id="board"></div><p class="instructions">Choose a question, reveal the answer, then mark it correct or incorrect. Your score is shown below.</p></main>
+<section id="scorebar" aria-label="Individual score">
+  <span class="score-label">Your score:</span><span id="scoreValue">0</span>
+  <span class="score-label">/ 12,600 points</span>
+  <button id="resetScore" onclick="resetScore()">Reset score</button>
+</section>
+<div class="modal-backdrop" id="backdrop" role="dialog" aria-modal="true" aria-labelledby="questionText">
+  <div class="modal">
+    <div class="modal-top"><span id="categoryLabel"></span><span id="pointsLabel"></span><button class="close" onclick="closeModal()" aria-label="Close">×</button></div>
+    <div class="question" id="questionText"></div><div class="options" id="options"></div>
+    <div class="reveal" id="answer"></div>
+    <div class="actions">
+      <button class="primary" id="revealButton" onclick="revealAnswer()">Reveal answer</button>
+      <button class="secondary" id="backButton" onclick="closeModal()">Back to board</button>
+    </div>
+    <div class="result-actions" id="resultActions">
+      <button class="correct" onclick="finishQuestion(true)">I got it right</button>
+      <button class="incorrect" onclick="finishQuestion(false)">I got it wrong</button>
+    </div>
+  </div>
+</div>
+<script>
+const gameData = {"Lies & Secrets": [{"points": 100, "question": "A story that is deliberately invented to trick people is a ___.", "answer": "hoax"}, {"points": 200, "question": "Choose the correct phrase: He didn't want to ___ his parents, so he told them everything.", "options": ["deceive", "pretend", "doubt", "intend"], "answer": "A. deceive"}, {"points": 300, "question": "Complete the phrase: She couldn't ___ any longer, so she finally admitted what she had done.", "answer": "live a lie"}, {"points": 400, "question": "Which phrase means 'to admit that you have done something wrong or have been hiding something'?", "answer": "come clean"}, {"points": 500, "question": "Complete the sentence: I ___ whether his story is true. (сомневаться)", "answer": "doubt"}, {"points": 600, "question": "Translate into English: «Хватит выдумывать истории и скажи правду».", "answer": "Stop making up stories and tell the truth."}], "Film & Entertainment": [{"points": 100, "question": "A person who makes films is a ___.", "answer": "filmmaker"}, {"points": 200, "question": "What do we call the words that actors learn and say in a film?", "answer": "a script"}, {"points": 300, "question": "Complete the phrase: The film was shot on ___ in Scotland.", "answer": "location"}, {"points": 400, "question": "Choose the correct word: The film's ___ includes several songs written especially for it.", "options": ["footage", "soundtrack", "script", "star"], "answer": "B. soundtrack"}, {"points": 500, "question": "What is the difference between producing and directing a film? Give a short explanation.", "answer": "Producing involves organising and managing the film; directing involves guiding the creative work and performances."}, {"points": 600, "question": "Translate into English: «Она хочет стать режиссёром и снимать фильмы».", "answer": "She wants to become a film director and shoot films."}], "News & Media": [{"points": 100, "question": "If a video becomes extremely popular online very quickly, it ___.", "answer": "goes viral"}, {"points": 200, "question": "Complete the phrase: Follow our website for the latest ___ about the story.", "answer": "updates"}, {"points": 300, "question": "A journalist who only presents one side of an issue may be described as ___.", "answer": "biased"}, {"points": 400, "question": "What can you watch if you want to see an event as it happens, rather than later?", "answer": "a live feed"}, {"points": 500, "question": "Complete the sentence with a suitable adverb: ___, the actor knew nothing about the scandal.", "answer": "Apparently"}, {"points": 600, "question": "Translate into English: «Это объявление стало последней новостью и быстро стало популярным в интернете».", "answer": "The announcement became breaking news and quickly went viral."}], "Protests & Events": [{"points": 100, "question": "A public event where people walk together to show support for a cause is a ___.", "answer": "march"}, {"points": 200, "question": "What is the verb that means 'to take someone into police custody'?", "answer": "to arrest"}, {"points": 300, "question": "Complete the phrase: The workers stopped working because they wanted better pay. They went on ___.", "answer": "strike"}, {"points": 400, "question": "Choose the correct word: The firefighters organised a ___ of the people trapped in the building.", "options": ["attack", "escape", "rescue", "arrest"], "answer": "C. rescue"}, {"points": 500, "question": "Change the noun into a verb: The crowd organised a protest outside the town hall.", "answer": "The crowd protested outside the town hall."}, {"points": 600, "question": "Translate into English: «Тысячи людей вышли на марш, чтобы протестовать против решения».", "answer": "Thousands of people took part in a march to protest against the decision."}], "Phrasal Verbs": [{"points": 100, "question": "Which phrasal verb means 'to search for a word in a dictionary'?", "answer": "look up"}, {"points": 200, "question": "Complete the phrase: I need to ___ my little brother from school.", "answer": "pick up"}, {"points": 300, "question": "Which phrasal verb means 'to postpone something'?", "answer": "put off"}, {"points": 400, "question": "Choose the correct option: We haven't seen each other for ages. Let's meet and ___.", "options": ["hang up", "catch up", "lock up", "throw out"], "answer": "B. catch up"}, {"points": 500, "question": "Complete the sentence: I have decided to ___ yoga this year.", "answer": "take up"}, {"points": 600, "question": "Translate into English: «Нам нужно пройтись по ответам перед уроком».", "answer": "We need to go over the answers before the lesson."}], "People & Life": [{"points": 100, "question": "A child whose parents have died is an ___.", "answer": "orphan"}, {"points": 200, "question": "Complete the phrase: She is very ___ to succeed, even when things are difficult.", "answer": "determined"}, {"points": 300, "question": "A person who is having problems or finding something difficult is ___.", "answer": "struggling"}, {"points": 400, "question": "What noun means 'an increase in salary or position'?", "answer": "a rise"}, {"points": 500, "question": "Complete the sentence: Her ___ story inspired many young people. (вдохновляющая)", "answer": "inspirational"}, {"points": 600, "question": "Translate into English: «Её вдохновляющая история помогла другим не сдаваться».", "answer": "Her inspirational story helped others not to give up."}]};
+const board=document.getElementById('board'), used=new Set();
+let current=null, score=0;
+function renderBoard(){
+ board.innerHTML='';
+ Object.entries(gameData).forEach(([category])=>{const h=document.createElement('div');h.className='category';h.textContent=category;board.appendChild(h)});
+ for(let row=0;row<6;row++) Object.entries(gameData).forEach(([category,items])=>{
+  const item=items[row],key=category+'-'+item.points,btn=document.createElement('button');
+  btn.className='tile'+(used.has(key)?' used':'');btn.textContent=item.points;
+  btn.setAttribute('aria-label',category+', '+item.points+' points');btn.addEventListener('click',()=>openQuestion(category,item,key));board.appendChild(btn);
+ });
+}
+function openQuestion(category,item,key){
+ current={category,item,key};
+ document.getElementById('categoryLabel').textContent=category;
+ document.getElementById('pointsLabel').textContent=item.points+' POINTS';
+ document.getElementById('questionText').textContent=item.question;
+ const opts=document.getElementById('options');opts.innerHTML='';
+ (item.options||[]).forEach((option,i)=>{const el=document.createElement('div');el.className='option';el.textContent=String.fromCharCode(65+i)+'. '+option;opts.appendChild(el)});
+ document.getElementById('answer').classList.remove('show');document.getElementById('answer').textContent='';
+ document.getElementById('revealButton').style.display='inline-block';document.getElementById('backButton').style.display='inline-block';
+ document.getElementById('resultActions').classList.remove('show');document.getElementById('backdrop').classList.add('open');
+}
+function revealAnswer(){
+ if(!current)return;const a=document.getElementById('answer');a.textContent='Correct answer: '+current.item.answer;a.classList.add('show');
+ document.getElementById('revealButton').style.display='none';document.getElementById('backButton').style.display='none';
+ if(!used.has(current.key))document.getElementById('resultActions').classList.add('show');
+}
+function finishQuestion(correct){
+ if(!current)return;if(!used.has(current.key)){if(correct){score+=current.item.points;document.getElementById('scoreValue').textContent=score.toLocaleString()}used.add(current.key)}
+ closeModal();
+}
+function closeModal(){document.getElementById('backdrop').classList.remove('open');if(current&&used.has(current.key))renderBoard();current=null}
+function resetScore(){score=0;document.getElementById('scoreValue').textContent='0'}
+document.getElementById('backdrop').addEventListener('click',e=>{if(e.target.id==='backdrop')closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+renderBoard();
+</script>
+</body></html>
